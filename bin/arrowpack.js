@@ -19,7 +19,19 @@ const arrowpack = require("../src/node/index.js");
  * @returns Object containing valid command line arguments
  */
 function parseArgs() {
-    return require("arrowargs")(process.argv.slice(2))
+    // ArrowArgs 0.0.4 ignores aliases and strips hyphens from inline values.
+    const args = process.argv.slice(2);
+    for (let i = 0; i < args.length; i++) {
+        const match = args[i].match(/^(?:--?c|--config-path)(?:[=:](.*))?$/is);
+        if (match) {
+            args[i] = "-c";
+            if (match[1] !== undefined) {
+                args.splice(i + 1, 0, match[1]);
+            }
+            i++; // Skip the path itself.
+        }
+    }
+    return require("arrowargs")(args)
         .option("c",
             { alias: "config-path", describe: "Path to config file if not in working directory", type: "string" })
         .option("dev",
@@ -46,7 +58,18 @@ function createConfig(argv) {
      */
     var CONFIG_FILE_NAME = "arrowpack.config.js";
     if (argv.c) {
-        if (fs.lstatSync(argv.c).isDirectory()) {
+        let stats;
+        try {
+            stats = fs.lstatSync(argv.c);
+        }
+        catch (error) {
+            if (error.code !== "ENOENT" && error.code !== "ENOTDIR") {
+                throw error;
+            }
+            console.error(`Error: Config path "${argv.c}" does not exist.`);
+            process.exit(1);
+        }
+        if (stats.isDirectory()) {
             CONFIG_FILE_NAME = path.join(argv.c, CONFIG_FILE_NAME);
         }
         else {
