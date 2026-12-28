@@ -1,10 +1,15 @@
 "use strict";
 
 const fs = require("fs");
+const { isPlainObject } = require("./utils.js");
 
 // The settings singleton containing settings and configuration
 class config {
     constructor(json) {
+        if (json !== undefined && json !== null && !isPlainObject(json)) {
+            throw new TypeError("ArrowPack config must be a plain object");
+        }
+
         this.settings = {
             entry: "src/",
             exit: "public/",
