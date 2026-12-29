@@ -2,7 +2,6 @@ const http = require('http');
 const fs = require("fs");
 const path = require('path');
 const WebSocket = require("ws");
-const url = require('url');
 const EventEmitter = require("events");
 const { ArrowDeserialize, ArrowSerialize } = require('../util/serialize.cjs');
 const Config = require("../config.js");
@@ -186,17 +185,24 @@ class DevServer extends EventEmitter {
      * @param {string} ScriptInjectData HTML element containing the client-side websocket script
      */
     _HandleRequest(req, res, ScriptInjectData) {
-        // Find the path to the file from the request
-        const parsedURL = url.parse(req.url);
-        var filePath = path.join(this.cwd, this.config.getValue("exit"),
-            parsedURL.pathname)
-
-        // Handle query string
-        if (parsedURL.query) {
-            filePath += path.sep;
+        let parsedURL, pathname;
+        try {
+            // Keep leading double slashes in the path instead of parsing them as a host.
+            parsedURL = new URL(req.url.startsWith("/") ? "http://localhost" + req.url : req.url);
+            // Decoding a file name must not introduce path separators or null bytes.
+            if (!["http:", "https:"].includes(parsedURL.protocol) || /%2f|%5c|%00/i.test(parsedURL.pathname)) {
+                throw new URIError("Invalid request path");
+            }
+            pathname = decodeURIComponent(parsedURL.pathname);
+        }
+        catch {
+            res.writeHead(400, { 'Content-Type': 'text/plain' });
+            res.end('400 Bad Request\n');
+            return;
         }
 
-        var fileExtension = path.extname(filePath);
+        let filePath = path.join(this.cwd, this.config.getValue("exit"), pathname);
+        const fileExtension = path.extname(pathname);
 
         // Find the content-type header for the requested file
         var contentType;
@@ -237,17 +243,15 @@ class DevServer extends EventEmitter {
         /*
          If the there is no file extension, assume the file is a HTML file
          */
-        var redirect = false;
+        const redirect = fileExtension === "" && !pathname.endsWith("/");
         if (fileExtension === "") {
-            if (!req.url.endsWith("/")) {
-                redirect = true;
-            }
             filePath = path.join(filePath, "index.html");
         }
 
-        // Redirect if necessary to make sure the path ends with a trailing foward slash
+        // Keep the redirect local and insert the slash before the query string.
         if (redirect) {
-            res.writeHead(302, { "Location": req.url + "/" });
+            const location = parsedURL.pathname.replace(/^\/+/, "/") + "/" + parsedURL.search;
+            res.writeHead(302, { "Location": location });
             res.end();
         }
         else {
