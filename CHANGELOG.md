@@ -17,6 +17,7 @@ Based off of [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 
 -   Core
     -   Stopped automatically printing the configuration to console [Details](https://github.com/redstarbird/arrowpack/commit/577c60ddc39e6229f1911a4ea149185b12c4b70b)
+    -   Fixed crash when the exit directory does not exist [Details](https://github.com/redstarbird/arrowpack/issues/117)
 -   Dev Server
     -   Fix bug with dev server crashing due to not picking up new directories [Details](https://github.com/redstarbird/arrowpack/commit/0252f72ab0935e16a02e4ec15027844eb6c670c3)
 -   Config

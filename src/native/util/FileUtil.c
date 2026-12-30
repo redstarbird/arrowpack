@@ -105,7 +105,9 @@ void EnsureDirectory(const char *DirectoryPath)
         }
     }
     if (i < 0) {
-        ParentDir = ".";
+        // ParentDir is freed below so it must always point to heap memory, never to a string literal
+        free(ParentDir);
+        ParentDir = strdup(".");
     }
     if (stat(ParentDir, &st) != 0) {
         // Parent directory does not exist, create it recursively
